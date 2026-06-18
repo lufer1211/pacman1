@@ -1,0 +1,1332 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>PAC-BOGOTÁ · Arcade 80's Edition</title>
+
+<!-- Bootstrap 5 (CSS) -->
+<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
+<!-- Tipografías retro: Press Start 2P (pixel display) y VT323 (terminal/monoespaciada) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+
+<style>
+/* ===========================================================
+   TOKENS DE DISEÑO — Paleta arcade neón "Bogotá 80's"
+   =========================================================== */
+:root{
+  --void:#07060f;          /* fondo principal, vacío del espacio arcade */
+  --bezel:#16142a;         /* carcasa / gabinete del arcade */
+  --bezel-dark:#0c0b18;
+  --neon-yellow:#ffd400;   /* Pac-Man, acentos principales */
+  --neon-cyan:#00f0ff;     /* fantasma Inky, detalles del gabinete */
+  --neon-magenta:#ff2d78;  /* fantasma Blinky, alertas */
+  --neon-pink:#ff8fd6;     /* fantasma Pinky */
+  --neon-orange:#ffa733;   /* fantasma Clyde */
+  --neon-green:#39ff14;    /* mensajes positivos / botón iniciar */
+  --wall-blue:#2233ff;     /* paredes del laberinto */
+  --crt-line: rgba(0,0,0,0.35);
+}
+
+*{box-sizing:border-box;}
+
+body{
+  background:radial-gradient(ellipse at top, #14122a 0%, var(--void) 60%);
+  color:#e8e6ff;
+  font-family:'VT323', monospace;
+  font-size:1.25rem;
+  min-height:100vh;
+  padding-bottom:2rem;
+}
+
+.pixel-font{
+  font-family:'Press Start 2P', cursive;
+}
+
+/* ===========================================================
+   MARQUESINA SUPERIOR (rótulo de gabinete arcade con luces)
+   =========================================================== */
+.marquee{
+  background:linear-gradient(180deg, #1c1a36, #0c0b18);
+  border-bottom:4px solid var(--neon-cyan);
+  padding:.75rem 0;
+  position:relative;
+  overflow:hidden;
+}
+.marquee-lights{
+  display:flex;
+  justify-content:space-between;
+  padding:0 .5rem;
+  margin-bottom:.4rem;
+}
+.marquee-lights span{
+  width:10px;height:10px;border-radius:50%;
+  background:var(--neon-yellow);
+  box-shadow:0 0 6px var(--neon-yellow);
+  animation:chaseLights 1.2s linear infinite;
+}
+/* Cada foco se enciende con un pequeño retraso para simular el efecto "persecución" de luces */
+.marquee-lights span:nth-child(odd){animation-delay:.15s;}
+.marquee-lights span:nth-child(3n){animation-delay:.3s;}
+.marquee-lights span:nth-child(4n){animation-delay:.45s;}
+@keyframes chaseLights{
+  0%,100%{opacity:.25; box-shadow:0 0 2px var(--neon-yellow);}
+  50%{opacity:1; box-shadow:0 0 10px var(--neon-yellow);}
+}
+.marquee h1{
+  text-align:center;
+  font-size:1.6rem;
+  color:var(--neon-yellow);
+  text-shadow:0 0 6px var(--neon-yellow), 0 0 16px rgba(255,212,0,.5);
+  letter-spacing:2px;
+  margin:0;
+}
+.marquee .subtitle{
+  text-align:center;
+  color:var(--neon-cyan);
+  font-size:.85rem;
+  letter-spacing:3px;
+  margin-top:.3rem;
+}
+.badge-bogota{
+  background:var(--neon-magenta);
+  font-family:'Press Start 2P', cursive;
+  font-size:.6rem;
+  letter-spacing:1px;
+  box-shadow:0 0 10px rgba(255,45,120,.6);
+}
+
+/* ===========================================================
+   GABINETE / PANTALLA DEL ARCADE
+   =========================================================== */
+.cabinet{
+  background:linear-gradient(160deg, var(--bezel), var(--bezel-dark));
+  border-radius:18px;
+  border:3px solid #2a2750;
+  box-shadow:0 0 0 6px var(--bezel-dark), 0 0 30px rgba(0,240,255,.15), inset 0 0 40px rgba(0,0,0,.6);
+  padding:1rem;
+  position:relative;
+}
+.screen-wrap{
+  position:relative;
+  border-radius:10px;
+  overflow:hidden;
+  box-shadow:inset 0 0 30px rgba(0,0,0,.85), 0 0 18px rgba(57,255,20,.12);
+  background:#000;
+  margin:0 auto;
+  max-width:100%;
+}
+#gameCanvas{
+  display:block;
+  width:100%;
+  height:auto;
+  background:#000;
+  image-rendering:pixelated;
+}
+/* Efecto CRT: líneas de escaneo + viñeta, puramente decorativo y no intercepta clics */
+.crt-overlay{
+  position:absolute; inset:0;
+  pointer-events:none;
+  background:repeating-linear-gradient(
+    to bottom,
+    var(--crt-line) 0px,
+    var(--crt-line) 1px,
+    transparent 2px,
+    transparent 3px
+  );
+  mix-blend-mode:overlay;
+  animation:flicker 4s infinite;
+}
+.crt-vignette{
+  position:absolute; inset:0;
+  pointer-events:none;
+  box-shadow:inset 0 0 80px 20px rgba(0,0,0,.8);
+}
+@keyframes flicker{
+  0%,100%{opacity:.9;}
+  45%{opacity:.75;}
+  50%{opacity:1;}
+  55%{opacity:.8;}
+}
+
+/* Capa de mensajes superpuestos en pantalla (MENÚ, PAUSA, GANASTE, etc.) */
+.screen-message{
+  position:absolute; inset:0;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  text-align:center;
+  background:rgba(2,2,10,.78);
+  color:var(--neon-yellow);
+  font-family:'Press Start 2P', cursive;
+  gap:.9rem;
+  padding:1rem;
+}
+.screen-message.hidden{display:none;}
+.blink{animation:blinkText 1s steps(1) infinite;}
+@keyframes blinkText{50%{opacity:0;}}
+
+/* ===========================================================
+   PANEL LATERAL — Marcador estilo "ficha digital" de arcade
+   =========================================================== */
+.stat-card{
+  background:linear-gradient(160deg,#15132b,#0b0a18);
+  border:2px solid var(--neon-cyan);
+  border-radius:12px;
+  box-shadow:0 0 14px rgba(0,240,255,.12);
+}
+.stat-label{
+  font-family:'Press Start 2P', cursive;
+  font-size:.65rem;
+  color:var(--neon-cyan);
+  letter-spacing:1px;
+}
+.stat-value{
+  font-family:'Press Start 2P', cursive;
+  font-size:1.1rem;
+  color:var(--neon-yellow);
+  text-shadow:0 0 6px rgba(255,212,0,.5);
+}
+.lives-row svg{filter:drop-shadow(0 0 4px rgba(255,212,0,.6));}
+
+.btn-arcade{
+  font-family:'Press Start 2P', cursive;
+  font-size:.7rem;
+  letter-spacing:1px;
+  border-radius:8px;
+  border:2px solid transparent;
+  padding:.6rem .5rem;
+}
+.btn-start-arcade{
+  background:var(--neon-green); color:#06190a; border-color:#1c7a0a;
+  box-shadow:0 0 12px rgba(57,255,20,.5);
+}
+.btn-start-arcade:hover{background:#5dff3f;color:#06190a;}
+.btn-pause-arcade{background:var(--neon-cyan); color:#012; border-color:#007a86;}
+.btn-pause-arcade:hover{background:#5cf6ff;}
+.btn-reset-arcade{background:var(--neon-magenta); color:#1a0010; border-color:#7a0030;}
+.btn-reset-arcade:hover{background:#ff6aa0;}
+.btn-info-arcade{background:transparent;color:var(--neon-yellow);border-color:var(--neon-yellow);}
+.btn-info-arcade:hover{background:var(--neon-yellow);color:#1a1400;}
+.btn-sound-arcade{background:transparent;color:#bdb9ff;border-color:#4a4680;}
+.btn-sound-arcade:hover{background:#4a4680;color:#fff;}
+
+/* D-Pad táctil para dispositivos móviles */
+.dpad{
+  display:grid;
+  grid-template-columns:56px 56px 56px;
+  grid-template-rows:56px 56px 56px;
+  gap:6px;
+  justify-content:center;
+  margin:0 auto;
+}
+.dpad button{
+  font-family:'Press Start 2P', cursive;
+  background:#1c1a36; color:var(--neon-cyan);
+  border:2px solid var(--neon-cyan);
+  border-radius:10px;
+  font-size:1rem;
+}
+.dpad button:active{background:var(--neon-cyan); color:#012;}
+.dpad .up{grid-column:2; grid-row:1;}
+.dpad .left{grid-column:1; grid-row:2;}
+.dpad .right{grid-column:3; grid-row:2;}
+.dpad .down{grid-column:2; grid-row:3;}
+
+/* Texto flotante de puntos (+10, +200, etc.) dibujado en canvas, sin CSS adicional necesario */
+
+footer.credits{
+  text-align:center;
+  margin-top:2rem;
+  color:#9d99d6;
+  font-size:1rem;
+}
+footer.credits .tech-badge{
+  background:#1c1a36;
+  border:1px solid var(--neon-cyan);
+  color:var(--neon-cyan);
+  font-family:'Press Start 2P', cursive;
+  font-size:.55rem;
+  margin:0 .2rem;
+}
+
+/* Modal con temática retro */
+.modal-content.retro{
+  background:linear-gradient(160deg,#15132b,#0b0a18);
+  border:2px solid var(--neon-yellow);
+  color:#e8e6ff;
+}
+.modal-content.retro .modal-header{border-bottom:1px solid #2a2750;}
+.modal-content.retro .modal-title{font-family:'Press Start 2P', cursive; color:var(--neon-yellow); font-size:1rem;}
+.table-retro{color:#e8e6ff;}
+.table-retro th{color:var(--neon-cyan);}
+
+@media (max-width:991px){
+  .marquee h1{font-size:1.1rem;}
+}
+</style>
+</head>
+<body>
+
+<!-- =====================================================================
+     MARQUESINA / ENCABEZADO DEL GABINETE ARCADE
+     ===================================================================== -->
+<header class="marquee">
+  <div class="marquee-lights">
+    <span></span><span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span><span></span>
+  </div>
+  <h1>PAC-BOGOTÁ</h1>
+  <div class="subtitle">ARCADE 80'S EDITION</div>
+  <div class="text-center mt-2">
+    <span class="badge badge-bogota">HECHO EN BOGOTÁ, COLOMBIA</span>
+  </div>
+</header>
+
+<main class="container my-4">
+  <div class="row g-4">
+
+    <!-- ================= GABINETE / CANVAS DEL JUEGO ================= -->
+    <div class="col-lg-8">
+      <div class="cabinet">
+        <div class="screen-wrap" id="screenWrap">
+          <canvas id="gameCanvas" width="456" height="504"></canvas>
+          <div class="crt-overlay"></div>
+          <div class="crt-vignette"></div>
+
+          <!-- Mensaje de MENÚ inicial -->
+          <div id="msgMenu" class="screen-message">
+            <div style="font-size:1.3rem; color:var(--neon-magenta);">PAC-BOGOTÁ</div>
+            <div class="blink" style="font-size:.85rem;">INSERTA FICHA</div>
+            <div style="font-size:.6rem; color:#bdb9ff; max-width:280px;">
+              PRESIONA "INICIAR JUEGO" O LA TECLA ENTER
+            </div>
+          </div>
+
+          <!-- Mensaje de PAUSA -->
+          <div id="msgPause" class="screen-message hidden">
+            <div style="color:var(--neon-cyan);">PAUSA</div>
+            <div style="font-size:.6rem; color:#bdb9ff;">PRESIONA ESPACIO PARA CONTINUAR</div>
+          </div>
+
+          <!-- Mensaje "LISTOS" tras perder una vida o iniciar nivel -->
+          <div id="msgReady" class="screen-message hidden">
+            <div style="color:var(--neon-yellow); font-size:1rem;">¡LISTOS!</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- D-Pad táctil (visible siempre, útil en pantallas táctiles) -->
+      <div class="dpad mt-4">
+        <button class="up" data-dir="UP">▲</button>
+        <button class="left" data-dir="LEFT">◀</button>
+        <button class="right" data-dir="RIGHT">▶</button>
+        <button class="down" data-dir="DOWN">▼</button>
+      </div>
+    </div>
+
+    <!-- ================= PANEL LATERAL: MARCADOR Y CONTROLES ================= -->
+    <div class="col-lg-4">
+      <div class="stat-card p-3 mb-3">
+        <div class="row text-center">
+          <div class="col-6 mb-3">
+            <div class="stat-label">PUNTAJE</div>
+            <div class="stat-value" id="scoreValue">0</div>
+          </div>
+          <div class="col-6 mb-3">
+            <div class="stat-label">RÉCORD</div>
+            <div class="stat-value" id="highScoreValue">0</div>
+          </div>
+          <div class="col-6">
+            <div class="stat-label">NIVEL</div>
+            <div class="stat-value" id="levelValue">1</div>
+          </div>
+          <div class="col-6">
+            <div class="stat-label">VIDAS</div>
+            <div class="lives-row d-flex justify-content-center gap-1" id="livesRow"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="d-grid gap-2 mb-3">
+        <button id="btnStart" class="btn btn-arcade btn-start-arcade">▶ INICIAR JUEGO</button>
+        <button id="btnPause" class="btn btn-arcade btn-pause-arcade" disabled>⏸ PAUSAR</button>
+        <button id="btnReset" class="btn btn-arcade btn-reset-arcade">⟲ REINICIAR</button>
+      </div>
+      <div class="d-grid gap-2 mb-3">
+        <button id="btnSound" class="btn btn-arcade btn-sound-arcade">SONIDO: ON</button>
+        <button class="btn btn-arcade btn-info-arcade" data-bs-toggle="modal" data-bs-target="#modalInstrucciones">
+          ¿CÓMO JUGAR?
+        </button>
+      </div>
+
+      <div class="stat-card p-3">
+        <div class="stat-label mb-2">MISIÓN DEL EQUIPO</div>
+        <p class="mb-0" style="font-size:1rem; line-height:1.3;">
+          Guía a Pac-Bogotá por el laberinto, devora todos los puntos y
+          esquiva a los cuatro fantasmas. Come una ficha especial (los
+          círculos grandes) para voltear la partida y cazarlos por unos
+          segundos.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= PIE DE PÁGINA: CRÉDITOS DEL EQUIPO ================= -->
+  <footer class="credits">
+    <p class="mb-1">Diseñado y programado por el equipo de desarrollo de videojuegos de Bogotá, Colombia.</p>
+    <span class="badge tech-badge">HTML5</span>
+    <span class="badge tech-badge">CSS3</span>
+    <span class="badge tech-badge">JAVASCRIPT</span>
+    <span class="badge tech-badge">BOOTSTRAP</span>
+  </footer>
+</main>
+
+<!-- =====================================================================
+     MODAL: INSTRUCCIONES / CÓMO JUGAR
+     ===================================================================== -->
+<div class="modal fade" id="modalInstrucciones" tabindex="-1">
+  <div class="modal-dialog modal-dialog-scrollable">
+    <div class="modal-content retro">
+      <div class="modal-header">
+        <h2 class="modal-title">MANUAL DE ARCADE</h2>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <h5 style="color:var(--neon-cyan);">Controles</h5>
+        <p>Teclado: flechas direccionales o W A S D. Espacio: pausar/continuar.<br>
+        Pantalla táctil: usa el D-Pad debajo del juego.</p>
+
+        <h5 style="color:var(--neon-cyan);">Objetivo</h5>
+        <p>Recorre el laberinto comiendo todos los puntos amarillos sin ser
+        tocado por los fantasmas. Si te atrapan, pierdes una vida. Si las
+        tres vidas se agotan, termina la partida.</p>
+
+        <h5 style="color:var(--neon-cyan);">Puntaje</h5>
+        <table class="table table-sm table-retro">
+          <tr><td>Punto pequeño</td><td>10 pts</td></tr>
+          <tr><td>Ficha especial (power pellet)</td><td>50 pts</td></tr>
+          <tr><td>Fantasma devorado (modo especial)</td><td>200 / 400 / 800 / 1600 pts</td></tr>
+          <tr><td>Nivel completado</td><td>+1000 pts de bonificación</td></tr>
+        </table>
+
+        <h5 style="color:var(--neon-cyan);">Modo especial</h5>
+        <p>Al comer una ficha especial, los fantasmas se vuelven azules y
+        huyen: ¡cázalos! Cuando empiecen a parpadear, el efecto está por
+        terminar y volverán a perseguirte.</p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-arcade btn-start-arcade" data-bs-dismiss="modal">ENTENDIDO</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =====================================================================
+     MODAL: FIN DE PARTIDA / NIVEL COMPLETADO (contenido dinámico vía JS)
+     ===================================================================== -->
+<div class="modal fade" id="modalFin" tabindex="-1" data-bs-backdrop="static">
+  <div class="modal-dialog">
+    <div class="modal-content retro text-center">
+      <div class="modal-header justify-content-center">
+        <h2 class="modal-title" id="modalFinTitulo">GAME OVER</h2>
+      </div>
+      <div class="modal-body">
+        <p id="modalFinMensaje" style="font-size:1.1rem;"></p>
+        <div class="stat-label">PUNTAJE FINAL</div>
+        <div class="stat-value" id="modalFinPuntaje" style="font-size:1.6rem;">0</div>
+      </div>
+      <div class="modal-footer justify-content-center">
+        <button id="btnJugarOtraVez" class="btn btn-arcade btn-start-arcade">JUGAR OTRA VEZ</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Bootstrap JS (necesario para los modales) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
+
+<script>
+"use strict";
+/* =====================================================================================
+   PAC-BOGOTÁ · LÓGICA COMPLETA DEL VIDEOJUEGO
+   Equipo de desarrollo — Bogotá, Colombia
+   -------------------------------------------------------------------------------------
+   Arquitectura general:
+   1. Configuración y constantes
+   2. Mapa del laberinto (validado: todas las celdas transitables están conectadas)
+   3. Motor de movimiento basado en "micro-pasos" enteros (sin errores de punto flotante)
+   4. Entidades: Pac-Bogotá (jugador) y los 4 fantasmas (cada uno con su propia IA)
+   5. Sistema de audio retro (sintetizado con Web Audio API, sin archivos externos)
+   6. Bucle principal de juego con paso de tiempo fijo (fixed timestep)
+   7. Renderizado en <canvas>
+   8. Controles (teclado, D-Pad táctil, gestos de deslizamiento)
+   9. Interfaz de usuario (marcador, modales, estados de partida)
+   ===================================================================================== */
+
+/* -----------------------------------------------------------------------------------
+   1. CONFIGURACIÓN GENERAL
+   ----------------------------------------------------------------------------------- */
+const TILE_SIZE      = 24;   // tamaño en píxeles de cada celda del laberinto
+const STEPS_PER_TILE = 24;   // resolución de movimiento: micro-pasos enteros por celda
+const TICK_MS        = 1000 / 60; // el juego se actualiza a 60 "ticks" lógicos por segundo
+
+// Velocidades expresadas en micro-pasos por tick (todas son divisores de STEPS_PER_TILE
+// para garantizar que las entidades siempre caen EXACTO en el centro de una celda,
+// sin acumular errores de decimales).
+const SPEED_PACMAN          = 3; // 24/3 = 8 ticks por celda
+const SPEED_GHOST_BASE      = 2; // fantasmas normales, algo más lentos que Pac-Bogotá
+const SPEED_GHOST_FRIGHT    = 1; // fantasmas asustados (huyendo): lentos
+const SPEED_GHOST_EATEN     = 6; // fantasma devorado regresando a casa: muy rápido
+
+const LIVES_INICIALES = 3;
+const FRIGHT_TICKS    = 7 * 60;          // 7 segundos en modo "asustado"
+const FRIGHT_WARN_TICKS = 2 * 60;        // últimos 2 segundos: parpadeo de advertencia
+const READY_TICKS     = 60;              // 1 segundo de mensaje "¡LISTOS!"
+const DEATH_TICKS     = 90;              // 1.5 segundos de animación de muerte
+
+/* -----------------------------------------------------------------------------------
+   2. MAPA DEL LABERINTO
+   Leyenda: '#' pared · '.' punto · 'o' ficha especial (power pellet)
+            ' ' camino vacío · 'P' inicio de Pac-Bogotá · 'G' inicio de fantasma
+   Este mapa fue validado con un algoritmo de inundación (flood fill) que confirma
+   que las 182 celdas transitables están todas conectadas entre sí.
+   ----------------------------------------------------------------------------------- */
+const MAZE_TEMPLATE = [
+"###################",
+"#........#........#",
+"#.##.###.#.###.##.#",
+"#o##.###.#.###.##o#",
+"#.................#",
+"#.##.#.#####.#.##.#",
+"#....#...#...#....#",
+"####.###.#.###.####",
+"####.#.......#.####",
+"####.#.##G##.#.####",
+"    ..  GGG  ..    ",
+"####.#.#####.#.####",
+"####.#.......#.####",
+"####.#.#####.#.####",
+"#........#........#",
+"#.##.###.#.###.##.#",
+"#o.......P.......o#",
+"##.#.#.#####.#.#.##",
+"#....#...#...#....#",
+"#.######.#.######.#",
+"###################",
+];
+const ROWS = MAZE_TEMPLATE.length;       // 21 filas
+const COLS = MAZE_TEMPLATE[0].length;    // 19 columnas
+
+// Capa de "paredes" (constante durante toda la partida)
+const WALLS = MAZE_TEMPLATE.map(row => row.split(""));
+
+// Capa de "coleccionables" (puntos y fichas especiales): se regenera cada nivel
+let dots = [];
+let dotsRestantes = 0;
+
+// Posiciones iniciales detectadas automáticamente a partir del mapa
+let PACMAN_START = { row: 0, col: 0 };
+const GHOST_STARTS = [];
+MAZE_TEMPLATE.forEach((row, r) => {
+  for (let c = 0; c < row.length; c++) {
+    if (row[c] === "P") PACMAN_START = { row: r, col: c };
+    if (row[c] === "G") GHOST_STARTS.push({ row: r, col: c });
+  }
+});
+// Celda objetivo de "casa" para los fantasmas devorados (centro de su corral)
+const GHOST_HOME = { row: 10, col: 9 };
+
+// Esquinas usadas como objetivo en el modo "dispersión" (scatter) de cada fantasma
+const CORNERS = {
+  topLeft:     { row: 1,  col: 1  },
+  topRight:    { row: 1,  col: 17 },
+  bottomLeft:  { row: 19, col: 1  },
+  bottomRight: { row: 19, col: 17 },
+};
+
+function regenerarColeccionables() {
+  // Reconstruye la capa de puntos/fichas a partir de la plantilla original del mapa
+  dots = MAZE_TEMPLATE.map(row => row.split(""));
+  dotsRestantes = 0;
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const ch = dots[r][c];
+      if (ch === "." || ch === "o") dotsRestantes++;
+      // 'P' y 'G' no son coleccionables, se tratan como camino vacío
+      if (ch === "P" || ch === "G") dots[r][c] = " ";
+    }
+  }
+}
+
+/* -----------------------------------------------------------------------------------
+   3. DIRECCIONES Y MOTOR DE MOVIMIENTO POR MICRO-PASOS
+   ----------------------------------------------------------------------------------- */
+const DIRS = {
+  UP:    { r: -1, c: 0,  name: "UP"    },
+  DOWN:  { r: 1,  c: 0,  name: "DOWN"  },
+  LEFT:  { r: 0,  c: -1, name: "LEFT"  },
+  RIGHT: { r: 0,  c: 1,  name: "RIGHT" },
+  NONE:  { r: 0,  c: 0,  name: "NONE"  },
+};
+function opuesta(dir) {
+  if (dir === DIRS.UP) return DIRS.DOWN;
+  if (dir === DIRS.DOWN) return DIRS.UP;
+  if (dir === DIRS.LEFT) return DIRS.RIGHT;
+  if (dir === DIRS.RIGHT) return DIRS.LEFT;
+  return DIRS.NONE;
+}
+
+// ¿Se puede caminar sobre la celda (fila, columna)? Fuera de rango = pared.
+function esTransitable(row, col) {
+  if (row < 0 || row >= ROWS || col < 0 || col >= COLS) return false;
+  return WALLS[row][col] !== "#";
+}
+
+/**
+ * Avanza una entidad (Pac-Bogotá o fantasma) un (1) tick lógico.
+ * La posición se guarda en "micro-unidades" (microRow/microCol) enteras, donde
+ * 1 celda = STEPS_PER_TILE micro-unidades. Como la velocidad siempre divide a
+ * STEPS_PER_TILE exactamente, la entidad SIEMPRE aterriza justo en el centro
+ * de una celda al cruzarla: nunca hay deslizamientos ni errores de redondeo.
+ *
+ * @param {Object} e        entidad con microRow, microCol, dir, desiredDir
+ * @param {Number} speed    micro-unidades a avanzar este tick
+ * @param {Function} decide función que decide la próxima dirección cuando la
+ *                           entidad está centrada en una celda (turno/IA)
+ */
+function avanzarEntidad(e, speed, decide) {
+  const centradaFila = e.microRow % STEPS_PER_TILE === 0;
+  const centradaCol  = e.microCol % STEPS_PER_TILE === 0;
+
+  if (centradaFila && centradaCol) {
+    const row = e.microRow / STEPS_PER_TILE;
+    const col = e.microCol / STEPS_PER_TILE;
+    decide(e, row, col); // el jugador o la IA actualizan e.desiredDir aquí
+
+    // Si la dirección deseada es válida desde esta celda, se adopta
+    if (e.desiredDir && e.desiredDir !== DIRS.NONE &&
+        esTransitable(row + e.desiredDir.r, col + e.desiredDir.c)) {
+      e.dir = e.desiredDir;
+    }
+    // Si la dirección actual choca contra una pared, la entidad se detiene
+    if (!esTransitable(row + e.dir.r, col + e.dir.c)) {
+      e.dir = DIRS.NONE;
+    }
+  }
+
+  e.microRow += e.dir.r * speed;
+  e.microCol += e.dir.c * speed;
+}
+
+function posicionPixel(e) {
+  return {
+    x: (e.microCol / STEPS_PER_TILE) * TILE_SIZE,
+    y: (e.microRow / STEPS_PER_TILE) * TILE_SIZE,
+  };
+}
+function tileDe(e) {
+  return {
+    row: Math.round(e.microRow / STEPS_PER_TILE),
+    col: Math.round(e.microCol / STEPS_PER_TILE),
+  };
+}
+
+/* -----------------------------------------------------------------------------------
+   4. ENTIDADES: PAC-BOGOTÁ Y LOS FANTASMAS
+   ----------------------------------------------------------------------------------- */
+let pacman = null;
+
+function crearPacman() {
+  return {
+    microRow: PACMAN_START.row * STEPS_PER_TILE,
+    microCol: PACMAN_START.col * STEPS_PER_TILE,
+    dir: DIRS.LEFT,
+    desiredDir: DIRS.LEFT,
+    mouthPhase: 0,     // controla la animación de la boca al masticar
+    vivo: true,
+  };
+}
+
+// Definición de los 4 fantasmas clásicos, cada uno con su propia "personalidad"
+function crearFantasmas() {
+  return [
+    {
+      nombre: "Rojeta", color: "#ff1744", start: GHOST_STARTS[0] || { row: 9, col: 9 },
+      scatterCorner: CORNERS.topRight,
+      randomness: 0.02, // casi siempre persigue de forma óptima (el más agresivo)
+      getObjetivoPersecucion: (pm) => tileDe(pm),
+    },
+    {
+      nombre: "Rosita", color: "#ff8fd6", start: GHOST_STARTS[1] || { row: 10, col: 8 },
+      scatterCorner: CORNERS.topLeft,
+      randomness: 0.05,
+      // Pinky: emboscador. Apunta 4 celdas por delante de Pac-Bogotá.
+      getObjetivoPersecucion: (pm) => {
+        const t = tileDe(pm);
+        return {
+          row: clamp(t.row + pm.dir.r * 4, 0, ROWS - 1),
+          col: clamp(t.col + pm.dir.c * 4, 0, COLS - 1),
+        };
+      },
+    },
+    {
+      nombre: "Cianito", color: "#00f0ff", start: GHOST_STARTS[2] || { row: 10, col: 9 },
+      scatterCorner: CORNERS.bottomRight,
+      randomness: 0.35, // bastante errático e impredecible
+      getObjetivoPersecucion: (pm) => tileDe(pm),
+    },
+    {
+      nombre: "Naranjo", color: "#ffa733", start: GHOST_STARTS[3] || { row: 10, col: 10 },
+      scatterCorner: CORNERS.bottomLeft,
+      randomness: 0.15,
+      // Clyde: tímido. Solo persigue si está lejos; si se acerca, huye a su esquina.
+      getObjetivoPersecucion: (pm, ghostRow, ghostCol) => {
+        const t = tileDe(pm);
+        const distSq = (ghostRow - t.row) ** 2 + (ghostCol - t.col) ** 2;
+        return distSq > 64 ? t : CORNERS.bottomLeft;
+      },
+    },
+  ].map((def) => ({
+    ...def,
+    microRow: def.start.row * STEPS_PER_TILE,
+    microCol: def.start.col * STEPS_PER_TILE,
+    dir: DIRS.UP,
+    desiredDir: DIRS.UP,
+    modo: "scatter",     // 'scatter' | 'chase' | 'frightened' | 'eaten'
+    frightTimer: 0,
+  }));
+}
+function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+
+let fantasmas = [];
+
+/* -----------------------------------------------------------------------------------
+   5. SISTEMA DE AUDIO RETRO (sintetizado, sin archivos externos)
+   ----------------------------------------------------------------------------------- */
+let audioCtx = null;
+let soundOn = true;
+function obtenerAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+/** Reproduce un tono simple tipo "8-bit": útil para construir todos los efectos. */
+function tono(freq, duracion, tipo = "square", volumen = 0.08, retardo = 0) {
+  if (!soundOn) return;
+  try {
+    const ctx = obtenerAudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = tipo;
+    osc.frequency.value = freq;
+    gain.gain.value = volumen;
+    osc.connect(gain).connect(ctx.destination);
+    const t0 = ctx.currentTime + retardo;
+    osc.start(t0);
+    gain.gain.exponentialRampToValueAtTime(0.001, t0 + duracion);
+    osc.stop(t0 + duracion + 0.02);
+  } catch (e) { /* algunos navegadores requieren interacción previa; se ignora */ }
+}
+const Sonido = {
+  punto: () => tono(220 + Math.random() * 80, 0.06, "square", 0.05),
+  pellet: () => { tono(440, 0.12, "sawtooth", 0.07); tono(660, 0.12, "sawtooth", 0.07, 0.08); },
+  fantasmaDevorado: () => { [880, 1100, 1320, 1760].forEach((f, i) => tono(f, 0.09, "square", 0.08, i * 0.07)); },
+  muerte: () => { [400, 320, 240, 160, 100].forEach((f, i) => tono(f, 0.18, "sawtooth", 0.09, i * 0.13)); },
+  inicio: () => { [330, 392, 440, 523, 659].forEach((f, i) => tono(f, 0.12, "square", 0.07, i * 0.1)); },
+  nivelCompletado: () => { [523, 659, 784, 1046].forEach((f, i) => tono(f, 0.15, "triangle", 0.08, i * 0.12)); },
+};
+
+/* -----------------------------------------------------------------------------------
+   6. ESTADO GLOBAL DE LA PARTIDA
+   ----------------------------------------------------------------------------------- */
+const Estado = {
+  MENU: "menu", LISTOS: "listos", JUGANDO: "jugando",
+  PAUSA: "pausa", MUERTE: "muerte", NIVEL_COMPLETO: "nivel_completo", FIN: "fin",
+};
+let estadoActual = Estado.MENU;
+let puntaje = 0;
+let recordMaximo = 0;       // se mantiene solo en memoria durante la sesión (sin localStorage)
+let nivel = 1;
+let vidas = LIVES_INICIALES;
+let comboFantasmas = 0;     // multiplicador de puntos al comer fantasmas en cadena
+let contadorTicks = 0;      // contador genérico usado por temporizadores de estado
+let textosFlotantes = [];   // partículas de texto "+200", "+10", etc.
+
+// Calendario global de modos scatter/chase (en ticks). El último modo se mantiene.
+const CALENDARIO_MODOS = [
+  { modo: "scatter", ticks: 7 * 60 },
+  { modo: "chase",   ticks: 20 * 60 },
+  { modo: "scatter", ticks: 7 * 60 },
+  { modo: "chase",   ticks: 20 * 60 },
+  { modo: "scatter", ticks: 5 * 60 },
+  { modo: "chase",   ticks: Infinity },
+];
+let indiceCalendario = 0;
+let ticksEnModoActual = 0;
+let modoGlobal = "scatter";
+
+function velocidadFantasmaNormal() {
+  // Cada 3 niveles los fantasmas ganan algo de velocidad, con un tope para mantener
+  // la partida jugable (nunca superan la velocidad de Pac-Bogotá).
+  return Math.min(SPEED_PACMAN, SPEED_GHOST_BASE + Math.floor((nivel - 1) / 3));
+}
+
+function reiniciarPosiciones() {
+  pacman = crearPacman();
+  fantasmas = crearFantasmas();
+  indiceCalendario = 0;
+  ticksEnModoActual = 0;
+  modoGlobal = "scatter";
+  fantasmas.forEach(f => f.modo = "scatter");
+}
+
+function nuevaPartida() {
+  puntaje = 0;
+  nivel = 1;
+  vidas = LIVES_INICIALES;
+  comboFantasmas = 0;
+  regenerarColeccionables();
+  reiniciarPosiciones();
+  actualizarHUD();
+}
+
+/* -----------------------------------------------------------------------------------
+   7. IA DE LOS FANTASMAS
+   ----------------------------------------------------------------------------------- */
+function direccionesCandidatas(ghost, row, col) {
+  const opciones = [DIRS.UP, DIRS.DOWN, DIRS.LEFT, DIRS.RIGHT].filter((d) => {
+    if (ghost.dir !== DIRS.NONE && d === opuesta(ghost.dir)) return false; // sin reversa, salvo callejón sin salida
+    return esTransitable(row + d.r, col + d.c);
+  });
+  if (opciones.length > 0) return opciones;
+  // Callejón sin salida: se permite retroceder
+  const reversa = opuesta(ghost.dir);
+  return esTransitable(row + reversa.r, col + reversa.c) ? [reversa] : [DIRS.NONE];
+}
+
+function decidirDireccionFantasma(ghost, row, col) {
+  const candidatas = direccionesCandidatas(ghost, row, col);
+
+  // Movimiento aleatorio: en modo asustado, o según el factor de azar de su personalidad
+  if (ghost.modo === "frightened" || Math.random() < ghost.randomness) {
+    ghost.desiredDir = candidatas[Math.floor(Math.random() * candidatas.length)];
+    return;
+  }
+
+  let objetivo;
+  if (ghost.modo === "eaten") objetivo = GHOST_HOME;
+  else if (ghost.modo === "chase") objetivo = ghost.getObjetivoPersecucion(pacman, row, col);
+  else objetivo = ghost.scatterCorner;
+
+  let mejor = candidatas[0];
+  let mejorDistancia = Infinity;
+  for (const d of candidatas) {
+    const nr = row + d.r, nc = col + d.c;
+    const distancia = (nr - objetivo.row) ** 2 + (nc - objetivo.col) ** 2;
+    if (distancia < mejorDistancia) { mejorDistancia = distancia; mejor = d; }
+  }
+  ghost.desiredDir = mejor;
+}
+
+function actualizarModoGlobal() {
+  ticksEnModoActual++;
+  const actual = CALENDARIO_MODOS[indiceCalendario];
+  if (ticksEnModoActual >= actual.ticks && indiceCalendario < CALENDARIO_MODOS.length - 1) {
+    indiceCalendario++;
+    ticksEnModoActual = 0;
+    modoGlobal = CALENDARIO_MODOS[indiceCalendario].modo;
+    // Todos los fantasmas que no estén asustados/devorados adoptan el nuevo modo global
+    fantasmas.forEach(f => { if (f.modo === "scatter" || f.modo === "chase") f.modo = modoGlobal; });
+  }
+}
+
+function activarModoAsustado() {
+  comboFantasmas = 0;
+  fantasmas.forEach((f) => {
+    if (f.modo !== "eaten") {
+      f.modo = "frightened";
+      f.frightTimer = FRIGHT_TICKS;
+      f.dir = opuesta(f.dir); // truco clásico: los fantasmas invierten su rumbo al instante
+    }
+  });
+  Sonido.pellet();
+}
+
+/* -----------------------------------------------------------------------------------
+   8. ACTUALIZACIÓN DE UN TICK DE JUEGO (paso de tiempo fijo)
+   ----------------------------------------------------------------------------------- */
+function actualizarPacman() {
+  avanzarEntidad(pacman, SPEED_PACMAN, () => {
+    // En cada centro de celda, Pac-Bogotá intenta tomar la dirección que el jugador
+    // pidió por última vez (ver sección de controles). Ya se resuelve en avanzarEntidad.
+  });
+  // Animación de masticado, más rápida si se está moviendo
+  if (pacman.dir !== DIRS.NONE) pacman.mouthPhase += 0.25;
+}
+
+function revisarColisionConPuntos() {
+  const { row, col } = tileDe(pacman);
+  const celda = dots[row][col];
+  if (celda === ".") {
+    dots[row][col] = " ";
+    dotsRestantes--;
+    puntaje += 10;
+    Sonido.punto();
+  } else if (celda === "o") {
+    dots[row][col] = " ";
+    dotsRestantes--;
+    puntaje += 50;
+    agregarTextoFlotante(col, row, "+50", "#ffd400");
+    activarModoAsustado();
+  }
+}
+
+function actualizarFantasmas() {
+  fantasmas.forEach((ghost) => {
+    if (ghost.modo === "frightened") {
+      ghost.frightTimer--;
+      if (ghost.frightTimer <= 0) ghost.modo = modoGlobal;
+    }
+    const velocidad =
+      ghost.modo === "eaten" ? SPEED_GHOST_EATEN :
+      ghost.modo === "frightened" ? SPEED_GHOST_FRIGHT :
+      velocidadFantasmaNormal();
+
+    avanzarEntidad(ghost, velocidad, (g, row, col) => decidirDireccionFantasma(g, row, col));
+
+    // Si un fantasma devorado llega a su casa, revive en el modo global vigente
+    if (ghost.modo === "eaten") {
+      const t = tileDe(ghost);
+      if (t.row === GHOST_HOME.row && t.col === GHOST_HOME.col) {
+        ghost.modo = modoGlobal;
+      }
+    }
+  });
+}
+
+function distanciaEntidades(a, b) {
+  const ta = tileDe(a), tb = tileDe(b);
+  return Math.hypot(ta.row - tb.row, ta.col - tb.col);
+}
+
+function revisarColisionesConFantasmas() {
+  for (const ghost of fantasmas) {
+    if (distanciaEntidades(pacman, ghost) < 0.6) {
+      if (ghost.modo === "frightened") {
+        // ¡Pac-Bogotá devora al fantasma!
+        ghost.modo = "eaten";
+        comboFantasmas++;
+        const puntos = [200, 400, 800, 1600][Math.min(comboFantasmas - 1, 3)];
+        puntaje += puntos;
+        const t = tileDe(ghost);
+        agregarTextoFlotante(t.col, t.row, "+" + puntos, "#00f0ff");
+        Sonido.fantasmaDevorado();
+      } else if (ghost.modo !== "eaten") {
+        iniciarMuerte();
+        return;
+      }
+    }
+  }
+}
+
+function agregarTextoFlotante(col, row, texto, color) {
+  textosFlotantes.push({
+    x: col * TILE_SIZE + TILE_SIZE / 2,
+    y: row * TILE_SIZE + TILE_SIZE / 2,
+    texto, color, vida: 45,
+  });
+}
+function actualizarTextosFlotantes() {
+  textosFlotantes.forEach(t => { t.y -= 0.4; t.vida--; });
+  textosFlotantes = textosFlotantes.filter(t => t.vida > 0);
+}
+
+function iniciarMuerte() {
+  estadoActual = Estado.MUERTE;
+  contadorTicks = 0;
+  Sonido.muerte();
+}
+
+function actualizarMuerte() {
+  contadorTicks++;
+  if (contadorTicks >= DEATH_TICKS) {
+    vidas--;
+    actualizarHUD();
+    if (vidas <= 0) {
+      finalizarPartida(false);
+    } else {
+      reiniciarPosiciones();
+      estadoActual = Estado.LISTOS;
+      contadorTicks = 0;
+    }
+  }
+}
+
+function actualizarListos() {
+  contadorTicks++;
+  if (contadorTicks >= READY_TICKS) estadoActual = Estado.JUGANDO;
+}
+
+function revisarNivelCompletado() {
+  if (dotsRestantes <= 0) {
+    estadoActual = Estado.NIVEL_COMPLETO;
+    contadorTicks = 0;
+    puntaje += 1000;
+    Sonido.nivelCompletado();
+  }
+}
+
+function actualizarNivelCompletado() {
+  contadorTicks++;
+  if (contadorTicks >= 120) { // 2 segundos de celebración antes de continuar
+    nivel++;
+    regenerarColeccionables();
+    reiniciarPosiciones();
+    estadoActual = Estado.LISTOS;
+    contadorTicks = 0;
+    actualizarHUD();
+  }
+}
+
+function finalizarPartida(gano) {
+  estadoActual = Estado.FIN;
+  if (puntaje > recordMaximo) recordMaximo = puntaje;
+  actualizarHUD();
+  mostrarModalFin(gano);
+}
+
+/** Un (1) tick lógico completo del juego, llamado a ritmo fijo de 60 veces por segundo. */
+function tick() {
+  switch (estadoActual) {
+    case Estado.JUGANDO:
+      actualizarModoGlobal();
+      actualizarPacman();
+      revisarColisionConPuntos();
+      actualizarFantasmas();
+      revisarColisionesConFantasmas();
+      revisarNivelCompletado();
+      actualizarHUDPuntaje();
+      break;
+    case Estado.MUERTE:
+      actualizarMuerte();
+      break;
+    case Estado.LISTOS:
+      actualizarListos();
+      break;
+    case Estado.NIVEL_COMPLETO:
+      actualizarNivelCompletado();
+      break;
+    default:
+      break; // MENU, PAUSA, FIN: el juego no avanza
+  }
+  actualizarTextosFlotantes();
+}
+
+/* -----------------------------------------------------------------------------------
+   9. RENDERIZADO EN CANVAS
+   ----------------------------------------------------------------------------------- */
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+let frameGlobal = 0;
+
+function dibujarLaberinto() {
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const x = c * TILE_SIZE, y = r * TILE_SIZE;
+      if (WALLS[r][c] === "#") {
+        ctx.fillStyle = "#0b0c3d";
+        ctx.fillRect(x + 1, y + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+        ctx.strokeStyle = "#2233ff";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+      } else {
+        const celda = dots[r][c];
+        if (celda === ".") {
+          ctx.fillStyle = "#ffd400";
+          ctx.beginPath();
+          ctx.arc(x + TILE_SIZE / 2, y + TILE_SIZE / 2, 2.4, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (celda === "o") {
+          // Ficha especial: pulsa de tamaño para llamar la atención del jugador
+          const pulso = 4.5 + Math.sin(frameGlobal * 0.15) * 1.4;
+          ctx.fillStyle = "#ffd400";
+          ctx.shadowColor = "#ffd400";
+          ctx.shadowBlur = 8;
+          ctx.beginPath();
+          ctx.arc(x + TILE_SIZE / 2, y + TILE_SIZE / 2, pulso, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        }
+      }
+    }
+  }
+}
+
+function dibujarPacman() {
+  const { x, y } = posicionPixel(pacman);
+  const cx = x + TILE_SIZE / 2, cy = y + TILE_SIZE / 2;
+  const radio = TILE_SIZE / 2 - 1;
+
+  // Ángulo de apertura de la boca: oscila como un seno para simular el masticado
+  let aperturaBase = Math.abs(Math.sin(pacman.mouthPhase)) * 0.28 * Math.PI;
+  if (estadoActual === Estado.MUERTE) {
+    // Animación de "desaparición" al morir: la boca se abre cada vez más
+    aperturaBase = Math.min(0.95 * Math.PI, (contadorTicks / DEATH_TICKS) * Math.PI);
+  }
+
+  let anguloDir = 0;
+  if (pacman.dir === DIRS.UP) anguloDir = -Math.PI / 2;
+  else if (pacman.dir === DIRS.DOWN) anguloDir = Math.PI / 2;
+  else if (pacman.dir === DIRS.LEFT) anguloDir = Math.PI;
+  else anguloDir = 0;
+
+  ctx.fillStyle = "#ffd400";
+  ctx.shadowColor = "#ffd400";
+  ctx.shadowBlur = 6;
+  ctx.beginPath();
+  ctx.arc(cx, cy, radio, anguloDir + aperturaBase, anguloDir - aperturaBase + Math.PI * 2);
+  ctx.lineTo(cx, cy);
+  ctx.closePath();
+  ctx.fill();
+  ctx.shadowBlur = 0;
+}
+
+function dibujarFantasma(ghost) {
+  const { x, y } = posicionPixel(ghost);
+  const cx = x + TILE_SIZE / 2, cy = y + TILE_SIZE / 2;
+  const radio = TILE_SIZE / 2 - 1;
+
+  let color = ghost.color;
+  if (ghost.modo === "frightened") {
+    const parpadeando = ghost.frightTimer < FRIGHT_WARN_TICKS && Math.floor(frameGlobal / 8) % 2 === 0;
+    color = parpadeando ? "#ffffff" : "#2233ff";
+  }
+
+  if (ghost.modo === "eaten") {
+    // Solo se dibujan los ojos "regresando a casa"
+    dibujarOjosFantasma(cx, cy, ghost.dir, radio);
+    return;
+  }
+
+  // Cuerpo clásico: cúpula arriba + base ondulada abajo
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(cx, cy - 1, radio, Math.PI, 0, false);
+  const baseY = cy + radio - 1;
+  ctx.lineTo(cx + radio, baseY);
+  const ondas = 4;
+  for (let i = 0; i < ondas; i++) {
+    const xOnda = cx + radio - (i + 0.5) * (radio * 2 / ondas);
+    const yOnda = i % 2 === 0 ? baseY + 4 : baseY;
+    ctx.lineTo(xOnda, yOnda);
+  }
+  ctx.lineTo(cx - radio, baseY);
+  ctx.closePath();
+  ctx.fill();
+
+  dibujarOjosFantasma(cx, cy, ghost.dir, radio);
+}
+
+function dibujarOjosFantasma(cx, cy, dir, radio) {
+  const offsetX = dir === DIRS.LEFT ? -1.5 : dir === DIRS.RIGHT ? 1.5 : 0;
+  const offsetY = dir === DIRS.UP ? -1.5 : dir === DIRS.DOWN ? 1.5 : 0;
+  [-1, 1].forEach((lado) => {
+    const ex = cx + lado * radio * 0.45;
+    const ey = cy - radio * 0.15;
+    ctx.fillStyle = "#fff";
+    ctx.beginPath(); ctx.arc(ex, ey, 3.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#1a1a4a";
+    ctx.beginPath(); ctx.arc(ex + offsetX, ey + offsetY, 1.5, 0, Math.PI * 2); ctx.fill();
+  });
+}
+
+function dibujarTextosFlotantes() {
+  ctx.font = "12px 'Press Start 2P', monospace";
+  ctx.textAlign = "center";
+  textosFlotantes.forEach((t) => {
+    ctx.globalAlpha = Math.max(0, t.vida / 45);
+    ctx.fillStyle = t.color;
+    ctx.fillText(t.texto, t.x, t.y);
+  });
+  ctx.globalAlpha = 1;
+}
+
+function render() {
+  frameGlobal++;
+  dibujarLaberinto();
+  if (estadoActual !== Estado.MUERTE || contadorTicks < DEATH_TICKS) {
+    fantasmas.forEach(dibujarFantasma);
+  }
+  if (pacman.vivo) dibujarPacman();
+  dibujarTextosFlotantes();
+
+  // Mensajes superpuestos según el estado de la partida
+  mostrarOcultar("msgMenu", estadoActual === Estado.MENU);
+  mostrarOcultar("msgPause", estadoActual === Estado.PAUSA);
+  mostrarOcultar("msgReady", estadoActual === Estado.LISTOS);
+}
+function mostrarOcultar(id, visible) {
+  document.getElementById(id).classList.toggle("hidden", !visible);
+}
+
+/* -----------------------------------------------------------------------------------
+   10. BUCLE PRINCIPAL — paso de tiempo fijo con acumulador (estable a cualquier FPS)
+   ----------------------------------------------------------------------------------- */
+let ultimoTiempo = 0;
+let acumulador = 0;
+function bucleJuego(ahora) {
+  if (!ultimoTiempo) ultimoTiempo = ahora;
+  const delta = Math.min(ahora - ultimoTiempo, 250); // se evita un salto enorme si la pestaña estuvo en segundo plano
+  ultimoTiempo = ahora;
+  acumulador += delta;
+
+  while (acumulador >= TICK_MS) {
+    tick();
+    acumulador -= TICK_MS;
+  }
+  render();
+  requestAnimationFrame(bucleJuego);
+}
+
+/* -----------------------------------------------------------------------------------
+   11. CONTROLES: TECLADO, D-PAD TÁCTIL Y GESTOS DE DESLIZAMIENTO
+   ----------------------------------------------------------------------------------- */
+function solicitarDireccion(dir) {
+  if (pacman) pacman.desiredDir = dir;
+}
+
+document.addEventListener("keydown", (ev) => {
+  const tecla = ev.key.toLowerCase();
+  const mapa = {
+    arrowup: DIRS.UP, w: DIRS.UP,
+    arrowdown: DIRS.DOWN, s: DIRS.DOWN,
+    arrowleft: DIRS.LEFT, a: DIRS.LEFT,
+    arrowright: DIRS.RIGHT, d: DIRS.RIGHT,
+  };
+  if (mapa[tecla]) { solicitarDireccion(mapa[tecla]); ev.preventDefault(); }
+  if (tecla === " ") { alternarPausa(); ev.preventDefault(); }
+  if (tecla === "enter" && estadoActual === Estado.MENU) iniciarJuego();
+});
+
+document.querySelectorAll(".dpad button").forEach((btn) => {
+  const dir = DIRS[btn.dataset.dir];
+  btn.addEventListener("click", () => solicitarDireccion(dir));
+});
+
+// Gestos de deslizamiento sobre la pantalla del juego (uso en celulares/tablets)
+let toqueInicio = null;
+const screenWrap = document.getElementById("screenWrap");
+screenWrap.addEventListener("touchstart", (ev) => {
+  const t = ev.touches[0];
+  toqueInicio = { x: t.clientX, y: t.clientY };
+}, { passive: true });
+screenWrap.addEventListener("touchend", (ev) => {
+  if (!toqueInicio) return;
+  const t = ev.changedTouches[0];
+  const dx = t.clientX - toqueInicio.x;
+  const dy = t.clientY - toqueInicio.y;
+  if (Math.abs(dx) > Math.abs(dy)) {
+    solicitarDireccion(dx > 0 ? DIRS.RIGHT : DIRS.LEFT);
+  } else if (Math.abs(dy) > 10) {
+    solicitarDireccion(dy > 0 ? DIRS.DOWN : DIRS.UP);
+  }
+  toqueInicio = null;
+}, { passive: true });
+
+/* -----------------------------------------------------------------------------------
+   12. INTERFAZ DE USUARIO: HUD, BOTONES Y MODALES
+   ----------------------------------------------------------------------------------- */
+const elScore = document.getElementById("scoreValue");
+const elHighScore = document.getElementById("highScoreValue");
+const elLevel = document.getElementById("levelValue");
+const elLives = document.getElementById("livesRow");
+const btnStart = document.getElementById("btnStart");
+const btnPause = document.getElementById("btnPause");
+const btnReset = document.getElementById("btnReset");
+const btnSound = document.getElementById("btnSound");
+
+const ICONO_VIDA_SVG =
+  '<svg width="18" height="18" viewBox="0 0 20 20">' +
+  '<path d="M10 2 A8 8 0 1 1 10 18 L3 10 Z" fill="#ffd400"/></svg>';
+
+function actualizarHUD() {
+  elLevel.textContent = nivel;
+  elHighScore.textContent = recordMaximo;
+  elLives.innerHTML = ICONO_VIDA_SVG.repeat(Math.max(0, vidas));
+  actualizarHUDPuntaje();
+}
+function actualizarHUDPuntaje() {
+  elScore.textContent = puntaje;
+  if (puntaje > recordMaximo) elHighScore.textContent = puntaje;
+}
+
+function alternarPausa() {
+  if (estadoActual === Estado.JUGANDO) {
+    estadoActual = Estado.PAUSA;
+    btnPause.textContent = "▶ CONTINUAR";
+  } else if (estadoActual === Estado.PAUSA) {
+    estadoActual = Estado.JUGANDO;
+    btnPause.textContent = "⏸ PAUSAR";
+  }
+}
+
+function iniciarJuego() {
+  nuevaPartida();
+  estadoActual = Estado.LISTOS;
+  contadorTicks = 0;
+  Sonido.inicio();
+  btnStart.disabled = true;
+  btnPause.disabled = false;
+  btnPause.textContent = "⏸ PAUSAR";
+}
+
+function mostrarModalFin(gano) {
+  const titulo = document.getElementById("modalFinTitulo");
+  const mensaje = document.getElementById("modalFinMensaje");
+  const puntajeFinal = document.getElementById("modalFinPuntaje");
+  titulo.textContent = "GAME OVER";
+  titulo.style.color = "var(--neon-magenta)";
+  mensaje.textContent = "¡Buen intento! Los fantasmas de Bogotá te alcanzaron.";
+  puntajeFinal.textContent = puntaje;
+  const modal = new bootstrap.Modal(document.getElementById("modalFin"));
+  modal.show();
+  btnStart.disabled = false;
+  btnPause.disabled = true;
+}
+
+document.getElementById("btnJugarOtraVez").addEventListener("click", () => {
+  const modal = bootstrap.Modal.getInstance(document.getElementById("modalFin"));
+  if (modal) modal.hide();
+  iniciarJuego();
+});
+
+btnStart.addEventListener("click", iniciarJuego);
+btnPause.addEventListener("click", alternarPausa);
+btnReset.addEventListener("click", () => {
+  estadoActual = Estado.MENU;
+  btnStart.disabled = false;
+  btnPause.disabled = true;
+  btnPause.textContent = "⏸ PAUSAR";
+  nuevaPartida();
+});
+btnSound.addEventListener("click", () => {
+  soundOn = !soundOn;
+  btnSound.textContent = "SONIDO: " + (soundOn ? "ON" : "OFF");
+});
+
+/* -----------------------------------------------------------------------------------
+   13. INICIALIZACIÓN
+   ----------------------------------------------------------------------------------- */
+function init() {
+  regenerarColeccionables();
+  reiniciarPosiciones();
+  actualizarHUD();
+  requestAnimationFrame(bucleJuego);
+}
+document.addEventListener("DOMContentLoaded", init);
+</script>
+</body>
+</html>
